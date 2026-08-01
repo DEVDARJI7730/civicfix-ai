@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     const db = await getDatabase();
     const body = await req.json();
     
-    const { email, name, role, avatar, points, badges } = body;
+    const { email, name, role, avatar, points, badges, password } = body;
     if (!email) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
     }
@@ -54,6 +54,7 @@ export async function POST(req: Request) {
       avatar,
       points: points || 0,
       badges: badges || [],
+      password: password || '',
       createdAt: new Date().toISOString()
     };
     

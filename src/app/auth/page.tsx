@@ -21,11 +21,14 @@ export default function AuthPage() {
   const [successMessage, setSuccessMessage] = useState('');
   const [hasRealClientId, setHasRealClientId] = useState(false);
 
-  // Registration States
+  // Registration & Password States
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [registerName, setRegisterName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerRole, setRegisterRole] = useState<UserRole>('Citizen');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [registerConfirmPassword, setRegisterConfirmPassword] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
 
   const isTempEmail = (emailStr: string) => {
     if (!emailStr || !emailStr.includes('@')) return false;
@@ -77,15 +80,15 @@ export default function AuthPage() {
                 body: JSON.stringify({
                   email: payload.email,
                   name: payload.name,
-                  role: role,
+                  role: mode === 'register' ? registerRole : role,
                   avatar: payload.picture,
-                  points: role === 'Citizen' ? 100 : 0,
-                  badges: role === 'Citizen' ? ['Quick Joiner'] : []
+                  points: (mode === 'register' ? registerRole : role) === 'Citizen' ? 100 : 0,
+                  badges: (mode === 'register' ? registerRole : role) === 'Citizen' ? ['Quick Joiner'] : []
                 })
               });
 
-              loginUser(payload.email, role, payload.name, payload.picture);
-              router.push(role === 'Citizen' ? '/dashboard' : role === 'Municipal Officer' ? '/officer' : '/admin');
+              loginUser(payload.email, mode === 'register' ? registerRole : role, payload.name, payload.picture);
+              router.push((mode === 'register' ? registerRole : role) === 'Citizen' ? '/dashboard' : (mode === 'register' ? registerRole : role) === 'Municipal Officer' ? '/officer' : '/admin');
             } catch (err) {
               console.error('Google Sign-In parsing failed:', err);
               setError('Google Sign-In failed to authenticate. Please try again.');
@@ -112,19 +115,20 @@ export default function AuthPage() {
         document.head.removeChild(script);
       } catch (e) {}
     };
-  }, [role, mode]);
+  }, [role, mode, registerRole]);
 
   // Handle Simulated Google Login
   const handleSimulatedGoogleLogin = async () => {
-    const mockEmail = role === 'Citizen' ? 'rahul.sharma@gmail.com' : 
-                      role === 'Municipal Officer' ? 'amit.patel@municipal.gov.in' :
-                      role === 'Department Admin' ? 'priya.iyer@municipal.gov.in' : 'k.mehta@municipal.gov.in';
-    const mockName = role === 'Citizen' ? 'Rahul Sharma' : 
-                     role === 'Municipal Officer' ? 'Officer Amit Patel' :
-                     role === 'Department Admin' ? 'Director Priya Iyer' : 'Commissioner K. Mehta';
-    const mockAvatar = role === 'Citizen' ? 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=100' :
-                      role === 'Municipal Officer' ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=100' :
-                      role === 'Department Admin' ? 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100' :
+    const activeRoleSelection = mode === 'register' ? registerRole : role;
+    const mockEmail = activeRoleSelection === 'Citizen' ? 'rahul.sharma@gmail.com' : 
+                      activeRoleSelection === 'Municipal Officer' ? 'amit.patel@municipal.gov.in' :
+                      activeRoleSelection === 'Department Admin' ? 'priya.iyer@municipal.gov.in' : 'k.mehta@municipal.gov.in';
+    const mockName = activeRoleSelection === 'Citizen' ? 'Rahul Sharma' : 
+                     activeRoleSelection === 'Municipal Officer' ? 'Officer Amit Patel' :
+                     activeRoleSelection === 'Department Admin' ? 'Director Priya Iyer' : 'Commissioner K. Mehta';
+    const mockAvatar = activeRoleSelection === 'Citizen' ? 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=100' :
+                      activeRoleSelection === 'Municipal Officer' ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=100' :
+                      activeRoleSelection === 'Department Admin' ? 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100' :
                       'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=100';
     
     // Register in DB
@@ -134,22 +138,30 @@ export default function AuthPage() {
       body: JSON.stringify({
         email: mockEmail,
         name: mockName,
-        role: role,
+        role: activeRoleSelection,
         avatar: mockAvatar,
-        points: role === 'Citizen' ? 100 : 0,
-        badges: role === 'Citizen' ? ['Quick Joiner'] : []
+        points: activeRoleSelection === 'Citizen' ? 100 : 0,
+        badges: activeRoleSelection === 'Citizen' ? ['Quick Joiner'] : []
       })
     });
 
-    loginUser(mockEmail, role, mockName, mockAvatar);
-    router.push(role === 'Citizen' ? '/dashboard' : role === 'Municipal Officer' ? '/officer' : '/admin');
+    loginUser(mockEmail, activeRoleSelection, mockName, mockAvatar);
+    router.push(activeRoleSelection === 'Citizen' ? '/dashboard' : activeRoleSelection === 'Municipal Officer' ? '/officer' : '/admin');
   };
 
   // Handle Registration Form Submit
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!registerName || !registerEmail) {
-      setError('Please provide both your name and email address');
+      setError('Please provide both your name and email address.');
+      return;
+    }
+    if (!registerPassword || !registerConfirmPassword) {
+      setError('Please enter a password and confirm it.');
+      return;
+    }
+    if (registerPassword !== registerConfirmPassword) {
+      setError('Passwords do not match.');
       return;
     }
     if (isTempEmail(registerEmail)) {
@@ -167,6 +179,7 @@ export default function AuthPage() {
           email: registerEmail,
           name: registerName,
           role: registerRole,
+          password: registerPassword,
           avatar: `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(registerEmail)}`,
           points: registerRole === 'Citizen' ? 100 : 0,
           badges: registerRole === 'Citizen' ? ['Quick Joiner'] : []
@@ -174,12 +187,14 @@ export default function AuthPage() {
       });
 
       if (res.ok) {
-        setSuccessMessage('Registration successful! Now log in with your email address.');
+        setSuccessMessage('Registration successful! You can now log in using the Email Code tab.');
         setMode('login');
         setEmail(registerEmail);
         setRole(registerRole);
         setRegisterName('');
         setRegisterEmail('');
+        setRegisterPassword('');
+        setRegisterConfirmPassword('');
       } else {
         const data = await res.json();
         setError(data.error || 'Registration failed.');
@@ -193,7 +208,11 @@ export default function AuthPage() {
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
-      setError('Please provide an email address');
+      setError('Please provide an email address.');
+      return;
+    }
+    if (!loginPassword) {
+      setError('Please enter your account password.');
       return;
     }
     if (isTempEmail(email)) {
@@ -211,6 +230,11 @@ export default function AuthPage() {
 
         if (!existingUser) {
           setError('Email address not registered. Please click "Create a new account" at the bottom to sign up first!');
+          return;
+        }
+
+        if (existingUser.password && existingUser.password !== loginPassword) {
+          setError('Incorrect password. Please try again.');
           return;
         }
 
@@ -377,13 +401,16 @@ export default function AuthPage() {
 
                   <div>
                     <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                      Password (Optional for Demo)
+                      Password
                     </label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
                       <input
                         type="password"
-                        placeholder="Enter password (leave blank for quick login)"
+                        required
+                        placeholder="Enter your account password"
+                        value={loginPassword}
+                        onChange={e => setLoginPassword(e.target.value)}
                         className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
                       />
                     </div>
@@ -532,6 +559,40 @@ export default function AuthPage() {
               </div>
             </div>
 
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                <input
+                  type="password"
+                  required
+                  placeholder="Create a strong password"
+                  value={registerPassword}
+                  onChange={e => setRegisterPassword(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                Retype Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                <input
+                  type="password"
+                  required
+                  placeholder="Re-enter password to match"
+                  value={registerConfirmPassword}
+                  onChange={e => setRegisterConfirmPassword(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                />
+              </div>
+            </div>
+
             <div className="mb-4">
               <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                 Choose Account Role
@@ -575,43 +636,39 @@ export default function AuthPage() {
           </motion.form>
         )}
 
-        {/* OAuth Dividers & Google (Only show in login mode) */}
-        {mode === 'login' && (
-          <>
-            <div className="relative my-6 text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border"></div>
-              </div>
-              <span className="relative bg-card px-3 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                Or continue with
-              </span>
-            </div>
+        {/* Global OAuth Dividers & Google (Now showing on both Login & Register modes) */}
+        <div className="relative my-6 text-center">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-border"></div>
+          </div>
+          <span className="relative bg-card px-3 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+            Or continue with
+          </span>
+        </div>
 
-            <div className="flex flex-col gap-3 mt-4 items-center w-full">
-              <div id="google-signin-button" className="w-full flex justify-center min-h-[44px]"></div>
-              
-              {!hasRealClientId && (
-                <div className="w-full text-center">
-                  <p className="text-[10px] text-muted-foreground mt-1 mb-3 bg-secondary/30 border border-border/40 p-2.5 rounded-xl text-left">
-                    ℹ️ Real Google Sign-In requires your client ID. To test Google Auth instantly without setup, click the demo button below:
-                  </p>
-                  <button
-                    onClick={handleSimulatedGoogleLogin}
-                    className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card py-2.5 text-xs font-bold text-foreground hover:bg-secondary transition-all hover:scale-[1.01]"
-                  >
-                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
-                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-                    </svg>
-                    Continue with Google (Demo Simulation)
-                  </button>
-                </div>
-              )}
+        <div className="flex flex-col gap-3 mt-4 items-center w-full">
+          <div id="google-signin-button" className="w-full flex justify-center min-h-[44px]"></div>
+          
+          {!hasRealClientId && (
+            <div className="w-full text-center">
+              <p className="text-[10px] text-muted-foreground mt-1 mb-3 bg-secondary/30 border border-border/40 p-2.5 rounded-xl text-left">
+                ℹ️ Real Google Sign-In requires your client ID. To test Google Auth instantly without setup, click the demo button below:
+              </p>
+              <button
+                onClick={handleSimulatedGoogleLogin}
+                className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card py-2.5 text-xs font-bold text-foreground hover:bg-secondary transition-all hover:scale-[1.01]"
+              >
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                </svg>
+                Continue with Google (Demo Simulation)
+              </button>
             </div>
-          </>
-        )}
+          )}
+        </div>
 
         <p className="mt-6 text-[10px] text-center text-muted-foreground">
           By signing in, you agree to the CivicFix Terms of Service and Privacy Policy. All mock actions are audited inside browser Local Storage.
