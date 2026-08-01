@@ -31,3 +31,36 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
   }
 }
+
+export async function POST(req: Request) {
+  try {
+    const db = await getDatabase();
+    const body = await req.json();
+    
+    const { email, name, role, avatar, points, badges } = body;
+    if (!email) {
+      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
+    }
+    
+    const existing = await db.collection('users').findOne({ email: email.toLowerCase() });
+    if (existing) {
+      return NextResponse.json({ error: 'User already exists with this email address' }, { status: 400 });
+    }
+    
+    const newUser = {
+      email: email.toLowerCase(),
+      name,
+      role,
+      avatar,
+      points: points || 0,
+      badges: badges || [],
+      createdAt: new Date().toISOString()
+    };
+    
+    await db.collection('users').insertOne(newUser);
+    return NextResponse.json({ success: true, user: newUser });
+  } catch (err: any) {
+    console.error('Database POST User error:', err);
+    return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
+  }
+}
