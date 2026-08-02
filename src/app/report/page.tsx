@@ -275,8 +275,19 @@ export default function ReportPage() {
           
           setScanError(null);
           setScanComplete(true);
-          setTitle(analysis.title);
-          setDescription(analysis.description);
+          
+          // Reset active voice note selector and replace translations list
+          setVoiceSelected(null);
+          setActiveTranslations(analysis.translations || null);
+          
+          if (language !== 'en' && analysis.translations && analysis.translations[language]) {
+            setTitle(analysis.translations[language].title);
+            setDescription(analysis.translations[language].description);
+          } else {
+            setTitle(analysis.title);
+            setDescription(analysis.description);
+          }
+          
           setCategory(analysis.category);
           setSeverity(analysis.severity);
           
@@ -327,6 +338,10 @@ export default function ReportPage() {
     setScanError(null);
     setScanComplete(true);
     setCategory(selectedCat);
+    
+    // Reset active voice note selector and clear translations list
+    setVoiceSelected(null);
+    setActiveTranslations(null);
     
     // Trigger local simulation setup based on the selected category
     handleCategoryChange(selectedCat);

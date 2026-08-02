@@ -42,7 +42,8 @@ export async function POST(req: Request) {
             category: result.category,
             title: result.autoTitle,
             description: result.autoDescription,
-            severity: result.severity
+            severity: result.severity,
+            translations: result.translations
           }
         });
       }
