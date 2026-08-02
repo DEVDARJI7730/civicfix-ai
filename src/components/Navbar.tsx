@@ -16,6 +16,7 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Toggle Theme
   const toggleTheme = () => {
@@ -166,7 +167,10 @@ export default function Navbar() {
               </div>
 
               {/* User Profile Capsule */}
-              <div className="hidden sm:flex items-center gap-2.5 rounded-2xl border border-border bg-card p-1 pr-3">
+              <button
+                onClick={() => setProfileModalOpen(true)}
+                className="hidden sm:flex items-center gap-2.5 rounded-2xl border border-border bg-card p-1 pr-3 hover:bg-secondary/40 hover:border-primary/30 transition-all text-left"
+              >
                 <img
                   src={currentUser.avatar}
                   alt={currentUser.name}
@@ -180,7 +184,7 @@ export default function Navbar() {
                     <span className="text-[9px] text-primary font-bold leading-none truncate max-w-[80px]">{currentUser.department || currentUser.role}</span>
                   )}
                 </div>
-              </div>
+              </button>
 
               <button
                 onClick={logoutUser}
@@ -247,7 +251,13 @@ export default function Navbar() {
               );
             })}
             <div className="border-t border-border mt-3 pt-3 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  setProfileModalOpen(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-3 text-left hover:opacity-85 transition-all"
+              >
                 <img
                   src={currentUser.avatar}
                   alt={currentUser.name}
@@ -257,7 +267,7 @@ export default function Navbar() {
                   <p className="text-xs font-semibold text-foreground">{currentUser.name}</p>
                   <p className="text-[10px] text-muted-foreground">{currentUser.role}</p>
                 </div>
-              </div>
+              </button>
               <button
                 onClick={() => {
                   logoutUser();
@@ -270,6 +280,102 @@ export default function Navbar() {
               </button>
             </div>
           </nav>
+        </div>
+      )}
+      {/* Profile Details Modal */}
+      {profileModalOpen && currentUser && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div 
+            className="fixed inset-0 bg-background/60 backdrop-blur-sm"
+            onClick={() => setProfileModalOpen(false)}
+          ></div>
+          
+          {/* Content Card */}
+          <div className="relative w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-2xl animate-in scale-in duration-200 z-[310] text-center font-sans">
+            {/* Top Close Button */}
+            <button
+              onClick={() => setProfileModalOpen(false)}
+              className="absolute top-4 right-4 rounded-xl border border-border bg-secondary/50 p-1.5 text-muted-foreground hover:text-foreground transition-all"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            
+            <div className="flex flex-col items-center mt-2">
+              {/* Large Avatar */}
+              <div className="relative mb-4">
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="h-20 w-20 rounded-3xl object-cover bg-secondary border-2 border-primary/20 shadow-lg"
+                />
+                <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground border border-background shadow-md">
+                  🏅
+                </span>
+              </div>
+              
+              {/* User details */}
+              <h3 className="text-lg font-bold text-foreground">{currentUser.name}</h3>
+              <span className={`inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full border mt-1 mb-4 ${
+                currentUser.role === 'Citizen' 
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500' 
+                  : 'bg-primary/10 border-primary/30 text-primary'
+              }`}>
+                {currentUser.role} Account
+              </span>
+              
+              <div className="w-full space-y-2 border-t border-b border-border py-4 my-2 text-left text-xs font-medium text-muted-foreground">
+                <div className="flex justify-between items-center">
+                  <span>Registered Email:</span>
+                  <span className="text-foreground font-semibold">{currentUser.email}</span>
+                </div>
+                {currentUser.role === 'Citizen' && (
+                  <div className="flex justify-between items-center">
+                    <span>Wallet Balance:</span>
+                    <span className="text-emerald-500 font-extrabold text-sm">{currentUser.points || 0} Points</span>
+                  </div>
+                )}
+                {currentUser.department && (
+                  <div className="flex justify-between items-center">
+                    <span>Department:</span>
+                    <span className="text-primary font-semibold">{currentUser.department}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center">
+                  <span>Badges Earned:</span>
+                  <span className="text-foreground font-semibold">
+                    {currentUser.role === 'Citizen' ? (currentUser.badges?.length || 0) : 'N/A'}
+                  </span>
+                </div>
+              </div>
+              
+              {/* Badges gallery if Citizen */}
+              {currentUser.role === 'Citizen' && currentUser.badges && currentUser.badges.length > 0 && (
+                <div className="w-full text-left mt-3">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">My Badges</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {currentUser.badges.map((b: string) => (
+                      <span key={b} className="text-[10.5px] font-bold bg-secondary/80 border border-border px-2.5 py-1 rounded-xl text-foreground flex items-center gap-1">
+                        🏆 {b}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {/* Log Out button */}
+              <button
+                onClick={() => {
+                  logoutUser();
+                  setProfileModalOpen(false);
+                }}
+                className="w-full flex items-center justify-center gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 text-rose-500 py-2.5 mt-6 text-xs font-bold transition-all"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out of Account
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </header>
