@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useApp, UserRole } from '../../context/AppContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Landmark, Mail, Phone, Lock, ArrowRight, ShieldCheck, User } from 'lucide-react';
+import tempDomains from '@/lib/tempEmailDomains.json';
 
 export default function AuthPage() {
   const router = useRouter();
@@ -32,7 +33,6 @@ export default function AuthPage() {
 
   const isTempEmail = (emailStr: string) => {
     if (!emailStr || !emailStr.includes('@')) return false;
-    const tempDomains = ['bejum.com', 'mailinator.com', 'yopmail.com', 'tempmail.com', '10minutemail.com', 'dispostable.com', 'guerrillamail.com', 'trashmail.com'];
     const domain = emailStr.toLowerCase().split('@')[1];
     return tempDomains.includes(domain);
   };

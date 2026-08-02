@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { DetectionResult } from '../utils/aiSimulator';
+import tempDomains from '../lib/tempEmailDomains.json';
 
 export type UserRole = 'Citizen' | 'Municipal Officer' | 'Department Admin' | 'Super Admin';
 
@@ -346,7 +347,6 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const loginUser = (email: string, role: UserRole, name?: string, avatar?: string) => {
     const isTempEmail = (emailStr: string) => {
       if (!emailStr || !emailStr.includes('@')) return false;
-      const tempDomains = ['bejum.com', 'mailinator.com', 'yopmail.com', 'tempmail.com', '10minutemail.com', 'dispostable.com', 'guerrillamail.com', 'trashmail.com'];
       const domain = emailStr.toLowerCase().split('@')[1];
       return tempDomains.includes(domain);
     };

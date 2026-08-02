@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getDatabase } from '../../../lib/db';
-import { hashPassword } from '../../../lib/hash';
+import { getDatabase } from '@/lib/db';
+import { hashPassword } from '@/lib/hash';
+import tempDomains from '@/lib/tempEmailDomains.json';
+
+const isTempEmail = (emailStr: string) => {
+  if (!emailStr || !emailStr.includes('@')) return false;
+  const domain = emailStr.toLowerCase().split('@')[1];
+  return tempDomains.includes(domain);
+};
 
 export async function GET() {
   try {
@@ -19,10 +26,17 @@ export async function PUT(req: Request) {
     const body = await req.json();
     
     const { _id, email, ...updateFields } = body;
+    if (!email) {
+      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
+    }
+    
+    if (isTempEmail(email)) {
+      return NextResponse.json({ error: 'Access Denied: Temporary / disposable email addresses are not allowed on this platform.' }, { status: 400 });
+    }
     
     await db.collection('users').updateOne(
-      { email: email },
-      { $set: { email, ...updateFields } },
+      { email: email.toLowerCase() },
+      { $set: { email: email.toLowerCase(), ...updateFields } },
       { upsert: true }
     );
     
@@ -41,6 +55,10 @@ export async function POST(req: Request) {
     const { email, name, role, avatar, points, badges, password } = body;
     if (!email) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
+    }
+    
+    if (isTempEmail(email)) {
+      return NextResponse.json({ error: 'Access Denied: Temporary / disposable email addresses are not allowed on this platform.' }, { status: 400 });
     }
     
     const existing = await db.collection('users').findOne({ email: email.toLowerCase() });
