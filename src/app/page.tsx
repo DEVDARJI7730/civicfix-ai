@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { 
   Camera, Map, ShieldAlert, Award, 
@@ -111,10 +112,13 @@ export default function Home() {
           className="rounded-3xl border border-border bg-card p-2 shadow-2xl backdrop-blur-md"
         >
           <div className="rounded-2xl overflow-hidden border border-border bg-background aspect-[16/9] relative">
-            <img 
+            <Image 
               src="/images/dashboard_mockup.jpg" 
               alt="CivicFix Interface Mockup"
-              className="w-full h-full object-cover opacity-90"
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 1024px"
+              className="object-cover opacity-90"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent flex flex-col justify-end p-8 text-left">
               <div className="max-w-md">

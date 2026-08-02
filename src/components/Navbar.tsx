@@ -121,6 +121,7 @@ export default function Navbar() {
                 <button
                   onClick={() => setNotifOpen(!notifOpen)}
                   className="relative rounded-xl border border-border bg-card p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
+                  aria-label="View notifications panel"
                 >
                   <Bell className="h-4 w-4" />
                   {unreadNotifs > 0 && (
@@ -190,6 +191,7 @@ export default function Navbar() {
                 onClick={logoutUser}
                 className="hidden sm:block rounded-xl border border-border bg-card p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
                 title="Logout"
+                aria-label="Logout of account"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -210,6 +212,7 @@ export default function Navbar() {
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden rounded-xl border border-border bg-card p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
+              aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
