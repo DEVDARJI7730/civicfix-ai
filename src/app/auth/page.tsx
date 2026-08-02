@@ -541,175 +541,60 @@ export default function AuthPage() {
               </div>
             </div>
 
-            {/* Login Tabs */}
-            <div className="flex border-b border-border mb-6">
-              <button
-                onClick={() => { setAuthMethod('email'); setError(''); }}
-                className={`flex-1 pb-2 text-center text-xs font-semibold border-b-2 transition-all ${
-                  authMethod === 'email' ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Email Code
-              </button>
-              <button
-                onClick={() => { setAuthMethod('phone'); setError(''); }}
-                className={`flex-1 pb-2 text-center text-xs font-semibold border-b-2 transition-all ${
-                  authMethod === 'phone' ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                OTP Login (SMS)
-              </button>
-            </div>
+            <form
+              onSubmit={handleEmailSubmit}
+              className="space-y-4 text-left"
+            >
+              <div>
+                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="name@municipal.gov.in or personal email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                  />
+                </div>
+              </div>
 
-            <AnimatePresence mode="wait">
-              {authMethod === 'email' && (
-                <motion.form
-                  key="email-form"
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 10 }}
-                  onSubmit={handleEmailSubmit}
-                  className="space-y-4 text-left"
-                >
-                  <div>
-                    <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                      Email Address
-                    </label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
-                      <input
-                        type="email"
-                        required
-                        placeholder="name@municipal.gov.in or personal email"
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
-                        className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
-                        Password
-                      </label>
-                      <button 
-                        type="button"
-                        onClick={() => { setMode('forgot'); setError(''); setSuccessMessage(''); setRegisterEmail(email); }}
-                        className="text-[10px] font-semibold text-primary hover:underline"
-                      >
-                        Forgot Password?
-                      </button>
-                    </div>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
-                      <input
-                        type="password"
-                        required
-                        placeholder="Enter your account password"
-                        value={loginPassword}
-                        onChange={e => setLoginPassword(e.target.value)}
-                        className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/95 transition-all shadow-md shadow-primary/10"
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                    Password
+                  </label>
+                  <button 
+                    type="button"
+                    onClick={() => { setMode('forgot'); setError(''); setSuccessMessage(''); setRegisterEmail(email); }}
+                    className="text-[10px] font-semibold text-primary hover:underline"
                   >
-                    Sign In with Email <ArrowRight className="h-3.5 w-3.5" />
+                    Forgot Password?
                   </button>
-                </motion.form>
-              )}
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="Enter your account password"
+                    value={loginPassword}
+                    onChange={e => setLoginPassword(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                  />
+                </div>
+              </div>
 
-              {authMethod === 'phone' && (
-                <motion.div
-                  key="phone-form"
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 10 }}
-                  className="text-left"
-                >
-                  {!otpSent ? (
-                    <form onSubmit={handlePhoneRequestOtp} className="space-y-4">
-                      <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                          Indian Phone Number
-                        </label>
-                        <div className="relative flex">
-                          <span className="inline-flex items-center rounded-l-xl border border-r-0 border-border bg-secondary px-3 text-xs text-muted-foreground">
-                            +91
-                          </span>
-                          <input
-                            type="tel"
-                            required
-                            maxLength={10}
-                            pattern="[0-9]{10}"
-                            placeholder="9876543210"
-                            value={phone}
-                            onChange={e => setPhone(e.target.value)}
-                            className="w-full rounded-r-xl border border-border bg-secondary/50 py-2.5 px-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                          />
-                        </div>
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/95 transition-all shadow-md shadow-primary/10"
-                      >
-                        Send OTP Verification <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </form>
-                  ) : (
-                    <form onSubmit={handlePhoneVerifyOtp} className="space-y-4">
-                      {simulatedOtp ? (
-                        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs font-medium text-amber-500 flex items-center gap-2 mb-2 animate-pulse">
-                          <ShieldCheck className="h-4 w-4 shrink-0" />
-                          <span>[Demo Sandbox] Simulated OTP code sent: <strong className="text-foreground underline">{simulatedOtp}</strong></span>
-                        </div>
-                      ) : (
-                        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs font-medium text-emerald-500 flex items-center gap-2 mb-2">
-                          <ShieldCheck className="h-4 w-4 shrink-0" />
-                          <span>A verification SMS code has been sent to your phone number +91 {phone.slice(-4).padStart(10, '*')}!</span>
-                        </div>
-                      )}
-
-                      <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                          Enter 4-Digit Code
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          maxLength={4}
-                          placeholder="Type the code shown above"
-                          value={otpCode}
-                          onChange={e => setOtpCode(e.target.value)}
-                          className="w-full text-center tracking-widest text-lg font-bold rounded-xl border border-border bg-secondary/50 py-2 text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                        />
-                      </div>
-
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setOtpSent(false)}
-                          className="flex-1 rounded-xl border border-border bg-secondary/40 py-2.5 text-xs font-bold text-foreground hover:bg-secondary transition-all"
-                        >
-                          Back
-                        </button>
-                        <button
-                          type="submit"
-                          className="flex-[2] rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/95 transition-all shadow-md shadow-primary/10"
-                        >
-                          Verify & Log In
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+              <button
+                type="submit"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/95 transition-all shadow-md shadow-primary/10"
+              >
+                Sign In with Email <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </form>
 
             {/* Bottom link to switch to Register Mode */}
             <div className="mt-5 text-center text-xs">
