@@ -101,6 +101,11 @@ export default function ReportPage() {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [language, setLanguage] = useState('en');
 
+  // Simulation Validation Modal States
+  const [showValModal, setShowValModal] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const [pendingFileName, setPendingFileName] = useState('');
+
   // AI-analyzed Fields
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -234,41 +239,100 @@ export default function ReportPage() {
     );
   };
 
-  const triggerAiAndGps = (photoUrl: string, fileName: string) => {
+  const triggerAiAndGps = async (photoUrl: string, fileName: string) => {
     setIsScanning(true);
     setScanComplete(false);
     setScanError(null);
     detectLocation();
 
-    setTimeout(() => {
+    try {
+      const res = await fetch('/api/report/analyze-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: photoUrl, fileName })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        
+        if (data.useSimulation) {
+          // Fallback to simulation popup modal
+          setIsScanning(false);
+          setPendingPhoto(photoUrl);
+          setPendingFileName(fileName);
+          setShowValModal(true);
+        } else {
+          // Real Gemini response
+          setIsScanning(false);
+          const analysis = data.analysis;
+          
+          if (!analysis.isValid || analysis.category === 'Unrecognized / Invalid Image') {
+            setScanError('AI Verification Failed: The uploaded image does not appear to represent any valid municipal infrastructure issue (Potholes, Garbage, Streetlights, Waterlogging, Sewage, or Water Leakage). Submissions of other images (like selfies, hands, pets, or indoor rooms) are not allowed.');
+            setSelectedPhoto(null);
+            setScanComplete(false);
+            return;
+          }
+          
+          setScanError(null);
+          setScanComplete(true);
+          setTitle(analysis.title);
+          setDescription(analysis.description);
+          setCategory(analysis.category);
+          setSeverity(analysis.severity);
+          
+          // Auto-assign cost, time, and department
+          const depts: Record<string, string> = {
+            'Pothole': 'Public Works Department (PWD)',
+            'Garbage Collection': 'Solid Waste Management',
+            'Broken Streetlight': 'Power & Electricity Board',
+            'Water Leakage': 'Water Supply & Sewerage Board',
+            'Sewage Overflow': 'Water Supply & Sewerage Board',
+            'Waterlogging': 'Storm Water Drains Division'
+          };
+          setDepartment(depts[analysis.category] || 'Municipal Corporation');
+          setCost(analysis.severity === 'Critical' ? 25000 : 8000);
+          setTime(analysis.severity === 'Critical' ? '12 Hours' : '48 Hours');
+          setConfidence(98);
+        }
+      } else {
+        setIsScanning(false);
+        setPendingPhoto(photoUrl);
+        setPendingFileName(fileName);
+        setShowValModal(true);
+      }
+    } catch (err) {
       setIsScanning(false);
+      setPendingPhoto(photoUrl);
+      setPendingFileName(fileName);
+      setShowValModal(true);
+    }
+  };
 
-      const result = runAiDetection(fileName);
-      if (result.category === 'Unrecognized / Invalid Image') {
-        setScanError('AI Verification Failed: The uploaded image does not appear to represent any valid municipal infrastructure issue (Potholes, Garbage, Streetlights, Waterlogging, Sewage, or Water Leakage). Submissions of other images are not allowed.');
-        setSelectedPhoto(null);
-        setScanComplete(false);
-        return;
-      }
-
-      setScanError(null);
-      setScanComplete(true);
-      setTitle(result.autoTitle);
-      setDescription(result.autoDescription);
-      setCategory(result.category);
-      setSeverity(result.severity);
-      setCost(result.estimatedCost);
-      setTime(result.estimatedTime);
-      setDepartment(result.suggestedDepartment);
-      setConfidence(Math.round(result.confidence * 100));
-      setSentiment(result.sentiment);
-      setActiveTranslations(result.translations);
-
-      if (language !== 'en' && result.translations[language as keyof typeof result.translations]) {
-        setTitle(result.translations[language as keyof typeof result.translations].title);
-        setDescription(result.translations[language as keyof typeof result.translations].description);
-      }
-    }, 1500);
+  const handleSimulatedVerification = (selectedCat: string) => {
+    setShowValModal(false);
+    
+    if (selectedCat === 'Invalid') {
+      setScanError('AI Verification Failed: The uploaded image does not appear to represent any valid municipal infrastructure issue (Potholes, Garbage, Streetlights, Waterlogging, Sewage, or Water Leakage). Submissions of other images (like selfies, hands, pets, or indoor rooms) are not allowed.');
+      setSelectedPhoto(null);
+      setScanComplete(false);
+      setPendingPhoto(null);
+      return;
+    }
+    
+    // Set photo state to show image on screen
+    if (pendingPhoto) {
+      setSelectedPhoto(pendingPhoto);
+    }
+    
+    setScanError(null);
+    setScanComplete(true);
+    setCategory(selectedCat);
+    
+    // Trigger local simulation setup based on the selected category
+    handleCategoryChange(selectedCat);
+    
+    setPendingPhoto(null);
+    setPendingFileName('');
   };
 
   // Handle File Upload Simulator
@@ -922,6 +986,47 @@ export default function ReportPage() {
         </div>
 
       </div>
+
+      {showValModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-[250] p-4">
+          <div className="bg-zinc-900 border border-border rounded-3xl w-full max-w-md p-6 flex flex-col items-center shadow-2xl relative">
+            <h3 className="text-sm font-bold text-foreground mb-2 flex items-center gap-1.5 uppercase tracking-wider">
+              🤖 AI Visual Inspector
+            </h3>
+            <p className="text-xs text-muted-foreground text-center mb-4 leading-relaxed font-semibold">
+              Verify that the uploaded photo or webcam capture represents a valid municipal public infrastructure issue.
+            </p>
+            
+            <div className="flex flex-col gap-2 w-full">
+              {[
+                { cat: 'Pothole', label: 'Road Pothole / Cracks' },
+                { cat: 'Garbage Collection', label: 'Uncollected Trash Pile-up' },
+                { cat: 'Broken Streetlight', label: 'Streetlight Blackout / Malfunction' },
+                { cat: 'Water Leakage', label: 'Water Leakage / Pipe Burst' },
+                { cat: 'Sewage Overflow', label: 'Sewage Gutter Overflow' },
+                { cat: 'Waterlogging', label: 'Waterlogging / Flooding' }
+              ].map(opt => (
+                <button
+                  key={opt.cat}
+                  type="button"
+                  onClick={() => handleSimulatedVerification(opt.cat)}
+                  className="w-full text-left py-2.5 px-4 rounded-xl border border-border bg-secondary/50 text-xs font-semibold text-foreground hover:bg-primary/10 hover:border-primary/50 hover:text-primary transition-all"
+                >
+                  ✅ {opt.label}
+                </button>
+              ))}
+              
+              <button
+                type="button"
+                onClick={() => handleSimulatedVerification('Invalid')}
+                className="w-full text-left py-2.5 px-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-xs font-bold text-rose-500 hover:bg-rose-500/20 hover:border-rose-500/55 transition-all mt-2 animate-pulse"
+              >
+                ❌ Not a Valid Municipal Issue (Hand / Selfie / Random object)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
