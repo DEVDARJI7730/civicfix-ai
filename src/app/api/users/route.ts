@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getDatabase } from '@/lib/db';
-import { hashPassword } from '@/lib/hash';
+import { getDatabase } from '../../../lib/db';
+import { hashPassword } from '../../../lib/hash';
 
 const isTempEmail = (emailStr: string) => {
   if (!emailStr || !emailStr.includes('@')) return true;
