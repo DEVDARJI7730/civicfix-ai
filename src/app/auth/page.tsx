@@ -396,44 +396,73 @@ export default function AuthPage() {
     }
   };
 
-  const handlePhoneRequestOtp = (e: React.FormEvent) => {
+  const handlePhoneRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+    setSuccessMessage('');
+    
     if (phone.length < 10) {
-      setError('Enter a valid 10-digit Indian phone number');
+      setError('Please enter a valid 10-digit Indian phone number.');
       return;
     }
-    setError('');
-    const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
-    setSimulatedOtp(randomCode);
-    setOtpSent(true);
+
+    try {
+      const res = await fetch('/api/auth/phone-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.smsSent) {
+          setSuccessMessage('A login verification SMS code has been sent to your mobile number!');
+          setSimulatedOtp('');
+        } else {
+          setSuccessMessage('[Demo Sandbox] Simulated code generated. Enter the code below.');
+          if (data.simulatedOtp) {
+            setSimulatedOtp(data.simulatedOtp);
+          }
+        }
+        setOtpSent(true);
+        setOtpCode('');
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Failed to request SMS code.');
+      }
+    } catch (err) {
+      setError('Unable to contact authentication server. Please try again.');
+    }
   };
 
   const handlePhoneVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (otpCode !== simulatedOtp) {
-      setError('Incorrect verification code. Please try again.');
+    if (!otpCode) {
+      setError('Please enter the 4-digit code.');
       return;
     }
     setError('');
+    setSuccessMessage('');
 
-    const phoneEmail = `${phone}@phone.civicfix.in`;
-    const phoneName = `Citizen #${phone.substr(-4)}`;
+    try {
+      const res = await fetch('/api/auth/verify-phone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, otp: otpCode })
+      });
 
-    // Auto-register phone user if not exists
-    await fetch('/api/users', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: phoneEmail,
-        name: phoneName,
-        role: 'Citizen',
-        points: 100,
-        badges: ['Quick Joiner']
-      })
-    });
-
-    loginUser(phoneEmail, 'Citizen', phoneName);
-    router.push('/dashboard');
+      if (res.ok) {
+        const data = await res.json();
+        const user = data.user;
+        loginUser(user.email, user.role, user.name, user.avatar);
+        router.push('/dashboard');
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Incorrect verification code. Please try again.');
+      }
+    } catch (err) {
+      setError('Failed to complete verification. Please check connection.');
+    }
   };
 
   return (
@@ -634,10 +663,17 @@ export default function AuthPage() {
                     </form>
                   ) : (
                     <form onSubmit={handlePhoneVerifyOtp} className="space-y-4">
-                      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs font-medium text-emerald-500 flex items-center gap-2 mb-2 animate-pulse">
-                        <ShieldCheck className="h-4 w-4 shrink-0" />
-                        <span>[Demo Sandbox] Simulated OTP code sent: <strong className="text-foreground underline">{simulatedOtp}</strong></span>
-                      </div>
+                      {simulatedOtp ? (
+                        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs font-medium text-amber-500 flex items-center gap-2 mb-2 animate-pulse">
+                          <ShieldCheck className="h-4 w-4 shrink-0" />
+                          <span>[Demo Sandbox] Simulated OTP code sent: <strong className="text-foreground underline">{simulatedOtp}</strong></span>
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs font-medium text-emerald-500 flex items-center gap-2 mb-2">
+                          <ShieldCheck className="h-4 w-4 shrink-0" />
+                          <span>A verification SMS code has been sent to your phone number +91 {phone.slice(-4).padStart(10, '*')}!</span>
+                        </div>
+                      )}
 
                       <div>
                         <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
