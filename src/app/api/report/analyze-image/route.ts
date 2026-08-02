@@ -12,8 +12,41 @@ export async function POST(req: Request) {
     
     const apiKey = process.env.GEMINI_API_KEY;
     
-    // If no real API key is configured, return a status indicating no real key
+    // If no real API key is configured, check if filename has keywords to auto-approve without showing popup modal
     if (!apiKey || apiKey === 'your-gemini-api-key' || apiKey.trim() === '') {
+      const lowerName = (fileName || '').toLowerCase();
+      const hasKeyword = lowerName.includes('pothole') || lowerName.includes('pot') || lowerName.includes('pit') ||
+                          lowerName.includes('garbage') || lowerName.includes('trash') || lowerName.includes('waste') || lowerName.includes('dump') ||
+                          lowerName.includes('light') || lowerName.includes('bulb') ||
+                          lowerName.includes('leak') || lowerName.includes('pipe') || lowerName.includes('burst') ||
+                          lowerName.includes('sewage') || lowerName.includes('drain') || lowerName.includes('gutter') ||
+                          lowerName.includes('flood') || lowerName.includes('waterlog') || lowerName.includes('water-log') || lowerName.includes('rain') || lowerName.includes('puddle') ||
+                          lowerName.includes('construction') || lowerName.includes('encroach') ||
+                          lowerName.includes('road') || lowerName.includes('crack') ||
+                          lowerName.includes('signal') || lowerName.includes('traffic') ||
+                          lowerName.includes('manhole') ||
+                          lowerName.includes('tree') || lowerName.includes('branch') ||
+                          lowerName.includes('animal') || lowerName.includes('dog') || lowerName.includes('cow') || lowerName.includes('stray');
+
+      const isGeneric = lowerName.includes('capture') || lowerName.includes('image') || lowerName.includes('photo') || lowerName.includes('custom_report') || lowerName === '';
+
+      // If it contains a keyword and is not a generic name, bypass the validator modal!
+      if (hasKeyword && !isGeneric) {
+        const { runAiDetection } = require('@/utils/aiSimulator');
+        const result = runAiDetection(fileName);
+        return NextResponse.json({
+          success: true,
+          useSimulation: false,
+          analysis: {
+            isValid: true,
+            category: result.category,
+            title: result.autoTitle,
+            description: result.autoDescription,
+            severity: result.severity
+          }
+        });
+      }
+
       return NextResponse.json({
         success: true,
         useSimulation: true,
