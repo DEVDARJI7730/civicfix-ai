@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { DetectionResult } from '../utils/aiSimulator';
 
 export type UserRole = 'Citizen' | 'Municipal Officer' | 'Department Admin' | 'Super Admin';
@@ -174,6 +175,7 @@ const getLocalizedRewards = (stateName: string): RewardItem[] => {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const router = useRouter();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [activeRole, setActiveRole] = useState<UserRole>('Citizen');
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -198,8 +200,7 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         if (storedUser) {
           setCurrentUser(JSON.parse(storedUser));
         } else {
-          setCurrentUser(DEFAULT_USERS['Citizen']);
-          localStorage.setItem('cf_user', JSON.stringify(DEFAULT_USERS['Citizen']));
+          setCurrentUser(null);
         }
         if (storedRole) {
           setActiveRole(storedRole);
@@ -252,6 +253,18 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     loadInitialData();
   }, []);
+
+  // Redirect to login if user is not authenticated and trying to access protected paths
+  useEffect(() => {
+    if (initialized && !currentUser) {
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname;
+        if (path !== '/auth' && path !== '/') {
+          router.push('/auth');
+        }
+      }
+    }
+  }, [currentUser, initialized, router]);
 
   // Localize rewards based on Geolocation
   useEffect(() => {

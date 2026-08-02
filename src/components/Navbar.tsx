@@ -182,7 +182,6 @@ export default function Navbar() {
                 </div>
               </div>
 
-              {/* Logout button */}
               <button
                 onClick={logoutUser}
                 className="hidden sm:block rounded-xl border border-border bg-card p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
@@ -191,6 +190,15 @@ export default function Navbar() {
                 <LogOut className="h-4 w-4" />
               </button>
             </>
+          )}
+
+          {!currentUser && pathname !== '/auth' && (
+            <Link
+              href="/auth"
+              className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-md shadow-primary/10 hover:bg-primary/95 transition-all"
+            >
+              Sign In
+            </Link>
           )}
 
           {/* Mobile Menu Toggle */}

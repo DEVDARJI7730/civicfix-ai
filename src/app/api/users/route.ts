@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '../../../lib/db';
+import { hashPassword } from '../../../lib/hash';
 
 export async function GET() {
   try {
     const db = await getDatabase();
-    const users = await db.collection('users').find({}).toArray();
+    const users = await db.collection('users').find({}, { projection: { password: 0, resetOtp: 0, resetOtpExpiry: 0 } }).toArray();
     return NextResponse.json(users);
   } catch (err: any) {
     console.error('Database GET Users error:', err);
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
       avatar,
       points: points || 0,
       badges: badges || [],
-      password: password || '',
+      password: password ? hashPassword(password) : '',
       createdAt: new Date().toISOString()
     };
     

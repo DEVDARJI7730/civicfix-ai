@@ -93,6 +93,7 @@ export default function ReportPage() {
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanComplete, setScanComplete] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -236,13 +237,22 @@ export default function ReportPage() {
   const triggerAiAndGps = (photoUrl: string, fileName: string) => {
     setIsScanning(true);
     setScanComplete(false);
+    setScanError(null);
     detectLocation();
 
     setTimeout(() => {
       setIsScanning(false);
-      setScanComplete(true);
 
       const result = runAiDetection(fileName);
+      if (result.category === 'Unrecognized / Invalid Image') {
+        setScanError('AI Verification Failed: The uploaded image does not appear to represent any valid municipal infrastructure issue (Potholes, Garbage, Streetlights, Waterlogging, Sewage, or Water Leakage). Submissions of other images are not allowed.');
+        setSelectedPhoto(null);
+        setScanComplete(false);
+        return;
+      }
+
+      setScanError(null);
+      setScanComplete(true);
       setTitle(result.autoTitle);
       setDescription(result.autoDescription);
       setCategory(result.category);
@@ -507,6 +517,7 @@ export default function ReportPage() {
   const removePhoto = () => {
     setSelectedPhoto(null);
     setScanComplete(false);
+    setScanError(null);
     setVoiceSelected(null);
   };
 
@@ -527,6 +538,12 @@ export default function ReportPage() {
           {/* Photo Capture & Upload Box */}
           <div className="rounded-3xl border border-border bg-card p-5 relative overflow-hidden">
             <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">1. Upload or Capture Photo</h3>
+            
+            {scanError && (
+              <div className="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-left text-xs font-medium text-rose-500">
+                {scanError}
+              </div>
+            )}
             
             {!selectedPhoto ? (
               <div className="flex flex-col gap-4">

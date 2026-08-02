@@ -200,8 +200,8 @@ export function runAiDetection(imageName: string = 'custom_report.jpg'): Detecti
       category = 'Pothole';
       severity = 'High';
     } else {
-      category = categories[hash % categories.length];
-      severity = severities[hash % severities.length];
+      category = 'Unrecognized / Invalid Image';
+      severity = 'Low';
     }
   }
 

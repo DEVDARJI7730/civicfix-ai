@@ -21,8 +21,8 @@ export default function AuthPage() {
   const [successMessage, setSuccessMessage] = useState('');
   const [hasRealClientId, setHasRealClientId] = useState(false);
 
-  // Registration & Password States
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  // Registration & Password Reset States
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
   const [registerName, setRegisterName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerRole, setRegisterRole] = useState<UserRole>('Citizen');
@@ -187,7 +187,7 @@ export default function AuthPage() {
       });
 
       if (res.ok) {
-        setSuccessMessage('Registration successful! You can now log in using the Email Code tab.');
+        setSuccessMessage('Registration successful! You can now log in using your password.');
         setMode('login');
         setEmail(registerEmail);
         setRole(registerRole);
@@ -204,7 +204,7 @@ export default function AuthPage() {
     }
   };
 
-  // Handle Login Form Submit
+  // Handle Login Form Submit (Hashing and Server-side Check)
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
@@ -223,28 +223,114 @@ export default function AuthPage() {
     setSuccessMessage('');
 
     try {
-      const res = await fetch('/api/users');
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: loginPassword })
+      });
+
       if (res.ok) {
-        const usersList: any[] = await res.json();
-        const existingUser = usersList.find(u => u.email.toLowerCase() === email.toLowerCase());
-
-        if (!existingUser) {
-          setError('Email address not registered. Please click "Create a new account" at the bottom to sign up first!');
-          return;
-        }
-
-        if (existingUser.password && existingUser.password !== loginPassword) {
-          setError('Incorrect password. Please try again.');
-          return;
-        }
-
-        loginUser(existingUser.email, existingUser.role, existingUser.name, existingUser.avatar);
-        router.push(existingUser.role === 'Citizen' ? '/dashboard' : existingUser.role === 'Municipal Officer' ? '/officer' : '/admin');
+        const data = await res.json();
+        const user = data.user;
+        loginUser(user.email, user.role, user.name, user.avatar);
+        router.push(user.role === 'Citizen' ? '/dashboard' : user.role === 'Municipal Officer' ? '/officer' : '/admin');
       } else {
-        setError('Error connecting to user database.');
+        const data = await res.json();
+        setError(data.error || 'Incorrect email or password. Please try again.');
       }
     } catch (err) {
       setError('Failed to authenticate. Please check your network connection.');
+    }
+  };
+
+  // Handle Forgot Password Form Submit
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!registerEmail) {
+      setError('Please enter your registered email address.');
+      return;
+    }
+    if (isTempEmail(registerEmail)) {
+      setError('Temporary email addresses cannot request password resets.');
+      return;
+    }
+    setError('');
+    setSuccessMessage('');
+
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: registerEmail })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.emailSent) {
+          setSuccessMessage('A password reset verification code has been sent to your Gmail account!');
+        } else {
+          setSuccessMessage(`[Demo Sandbox] Code generated! Enter the OTP below to reset password.`);
+          if (data.simulatedOtp) {
+            setSimulatedOtp(data.simulatedOtp);
+          }
+        }
+        setMode('reset');
+        setOtpCode('');
+        setRegisterPassword('');
+        setRegisterConfirmPassword('');
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Failed to process password reset request.');
+      }
+    } catch (err) {
+      setError('Unable to reach password reset server. Please try again.');
+    }
+  };
+
+  // Handle Reset Password Form Submit
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otpCode) {
+      setError('Please enter the 4-digit code.');
+      return;
+    }
+    if (!registerPassword || !registerConfirmPassword) {
+      setError('Please enter and confirm your new password.');
+      return;
+    }
+    if (registerPassword !== registerConfirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setError('');
+    setSuccessMessage('');
+
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: registerEmail,
+          otp: otpCode,
+          newPassword: registerPassword
+        })
+      });
+
+      if (res.ok) {
+        setSuccessMessage('Password reset successful! You can now log in using your new password.');
+        setMode('login');
+        setEmail(registerEmail);
+        setLoginPassword('');
+        setRegisterEmail('');
+        setRegisterPassword('');
+        setRegisterConfirmPassword('');
+        setSimulatedOtp('');
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Failed to reset password.');
+      }
+    } catch (err) {
+      setError('Unable to reset password. Please try again.');
     }
   };
 
@@ -304,12 +390,16 @@ export default function AuthPage() {
             <Landmark className="h-5 w-5" />
           </div>
           <h2 className="text-xl font-bold text-foreground">
-            {mode === 'login' ? 'Welcome to CivicFix AI' : 'Create a New Account'}
+            {mode === 'login' && 'Welcome to CivicFix AI'}
+            {mode === 'register' && 'Create a New Account'}
+            {mode === 'forgot' && 'Reset Password'}
+            {mode === 'reset' && 'Set New Password'}
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            {mode === 'login' 
-              ? 'Access citizen reporting portals or municipal corporation consoles.' 
-              : 'Register your email in the municipal corporation directory.'}
+            {mode === 'login' && 'Access citizen reporting portals or municipal corporation consoles.'}
+            {mode === 'register' && 'Register your email in the municipal corporation directory.'}
+            {mode === 'forgot' && 'Verification OTP code will be sent to your Gmail.'}
+            {mode === 'reset' && `Enter the verification code sent to ${registerEmail}`}
           </p>
         </div>
 
@@ -325,7 +415,15 @@ export default function AuthPage() {
           </div>
         )}
 
-        {mode === 'login' ? (
+        {/* FORGOT PASSWORD SIMULATION OTP DISPLAY */}
+        {mode === 'reset' && simulatedOtp && (
+          <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-left text-xs font-medium text-amber-500 flex items-center gap-2 animate-pulse">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <span>[Demo Sandbox] Email OTP code sent: <strong className="text-foreground underline">{simulatedOtp}</strong></span>
+          </div>
+        )}
+
+        {mode === 'login' && (
           <>
             {/* Persona Select */}
             <div className="mb-6">
@@ -400,9 +498,18 @@ export default function AuthPage() {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                      Password
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                        Password
+                      </label>
+                      <button 
+                        type="button"
+                        onClick={() => { setMode('forgot'); setError(''); setSuccessMessage(''); setRegisterEmail(email); }}
+                        className="text-[10px] font-semibold text-primary hover:underline"
+                      >
+                        Forgot Password?
+                      </button>
+                    </div>
                     <div className="relative">
                       <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
                       <input
@@ -517,7 +624,9 @@ export default function AuthPage() {
               </button>
             </div>
           </>
-        ) : (
+        )}
+
+        {mode === 'register' && (
           /* REGISTRATION MODE FORM */
           <motion.form
             initial={{ opacity: 0, scale: 0.95 }}
@@ -636,39 +745,163 @@ export default function AuthPage() {
           </motion.form>
         )}
 
-        {/* Global OAuth Dividers & Google (Now showing on both Login & Register modes) */}
-        <div className="relative my-6 text-center">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-border"></div>
-          </div>
-          <span className="relative bg-card px-3 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-            Or continue with
-          </span>
-        </div>
+        {mode === 'forgot' && (
+          /* FORGOT PASSWORD FORM */
+          <motion.form
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            onSubmit={handleForgotPasswordSubmit}
+            className="space-y-4 text-left"
+          >
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                Email Address
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                <input
+                  type="email"
+                  required
+                  placeholder="Enter your registered Gmail account"
+                  value={registerEmail}
+                  onChange={e => setRegisterEmail(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                />
+              </div>
+            </div>
 
-        <div className="flex flex-col gap-3 mt-4 items-center w-full">
-          <div id="google-signin-button" className="w-full flex justify-center min-h-[44px]"></div>
-          
-          {!hasRealClientId && (
-            <div className="w-full text-center">
-              <p className="text-[10px] text-muted-foreground mt-1 mb-3 bg-secondary/30 border border-border/40 p-2.5 rounded-xl text-left">
-                ℹ️ Real Google Sign-In requires your client ID. To test Google Auth instantly without setup, click the demo button below:
-              </p>
-              <button
-                onClick={handleSimulatedGoogleLogin}
-                className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card py-2.5 text-xs font-bold text-foreground hover:bg-secondary transition-all hover:scale-[1.01]"
+            <button
+              type="submit"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/95 transition-all shadow-md shadow-primary/10"
+            >
+              Send Reset OTP <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+
+            <div className="mt-5 text-center text-xs">
+              <button 
+                type="button"
+                onClick={() => { setMode('login'); setError(''); setSuccessMessage(''); }}
+                className="text-primary font-bold hover:underline"
               >
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
-                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-                </svg>
-                Continue with Google (Demo Simulation)
+                Back to Sign In
               </button>
             </div>
-          )}
-        </div>
+          </motion.form>
+        )}
+
+        {mode === 'reset' && (
+          /* RESET PASSWORD FORM */
+          <motion.form
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            onSubmit={handleResetPasswordSubmit}
+            className="space-y-4 text-left"
+          >
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                Enter 4-Digit Code
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={4}
+                placeholder="0000"
+                value={otpCode}
+                onChange={e => setOtpCode(e.target.value)}
+                className="w-full text-center tracking-widest text-lg font-bold rounded-xl border border-border bg-secondary/50 py-2 text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                New Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                <input
+                  type="password"
+                  required
+                  placeholder="Enter new password"
+                  value={registerPassword}
+                  onChange={e => setRegisterPassword(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                Retype New Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                <input
+                  type="password"
+                  required
+                  placeholder="Re-enter password to match"
+                  value={registerConfirmPassword}
+                  onChange={e => setRegisterConfirmPassword(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/95 transition-all shadow-md shadow-primary/10"
+            >
+              Confirm & Reset Password <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+
+            <div className="mt-5 text-center text-xs">
+              <button 
+                type="button"
+                onClick={() => { setMode('forgot'); setError(''); setSuccessMessage(''); }}
+                className="text-primary font-bold hover:underline"
+              >
+                Resend code
+              </button>
+            </div>
+          </motion.form>
+        )}
+
+        {/* Global OAuth Dividers & Google (Active in both Login & Register modes) */}
+        {(mode === 'login' || mode === 'register') && (
+          <>
+            <div className="relative my-6 text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-border"></div>
+              </div>
+              <span className="relative bg-card px-3 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                Or continue with
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-3 mt-4 items-center w-full">
+              <div id="google-signin-button" className="w-full flex justify-center min-h-[44px]"></div>
+              
+              {!hasRealClientId && (
+                <div className="w-full text-center">
+                  <p className="text-[10px] text-muted-foreground mt-1 mb-3 bg-secondary/30 border border-border/40 p-2.5 rounded-xl text-left">
+                    ℹ️ Real Google Sign-In requires your client ID. To test Google Auth instantly without setup, click the demo button below:
+                  </p>
+                  <button
+                    onClick={handleSimulatedGoogleLogin}
+                    className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card py-2.5 text-xs font-bold text-foreground hover:bg-secondary transition-all hover:scale-[1.01]"
+                  >
+                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
+                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                    </svg>
+                    Continue with Google (Demo Simulation)
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
         <p className="mt-6 text-[10px] text-center text-muted-foreground">
           By signing in, you agree to the CivicFix Terms of Service and Privacy Policy. All mock actions are audited inside browser Local Storage.
