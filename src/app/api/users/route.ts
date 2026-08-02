@@ -1,12 +1,26 @@
 import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/db';
 import { hashPassword } from '@/lib/hash';
-import tempDomains from '@/lib/tempEmailDomains.json';
 
 const isTempEmail = (emailStr: string) => {
-  if (!emailStr || !emailStr.includes('@')) return false;
+  if (!emailStr || !emailStr.includes('@')) return true;
   const domain = emailStr.toLowerCase().split('@')[1];
-  return tempDomains.includes(domain);
+  
+  const ALLOWED_DOMAINS = [
+    'gmail.com', 'yahoo.com', 'yahoo.co.in', 'ymail.com', 
+    'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 
+    'icloud.com', 'me.com', 'mac.com', 'proton.me', 
+    'protonmail.com', 'zoho.com', 'zoho.in', 'mail.com', 
+    'yandex.com', 'gmx.com', 'aol.com', 'phone.civicfix.in',
+    'municipal.gov.in', 'municipal.co.in'
+  ];
+  
+  // Allow official municipal, government, and university email domains
+  if (ALLOWED_DOMAINS.includes(domain)) return false; 
+  if (domain.endsWith('.gov') || domain.endsWith('.gov.in') || domain.endsWith('.nic.in')) return false; 
+  if (domain.endsWith('.edu') || domain.endsWith('.edu.in') || domain.endsWith('.ac.in')) return false; 
+  
+  return true; // Mark any other domain as temporary/untrusted
 };
 
 export async function GET() {
@@ -31,7 +45,7 @@ export async function PUT(req: Request) {
     }
     
     if (isTempEmail(email)) {
-      return NextResponse.json({ error: 'Access Denied: Temporary / disposable email addresses are not allowed on this platform.' }, { status: 400 });
+      return NextResponse.json({ error: 'Access Denied: Please use a trusted email provider (like Gmail, Yahoo, Outlook, or official government/university domains).' }, { status: 400 });
     }
     
     await db.collection('users').updateOne(
@@ -58,7 +72,7 @@ export async function POST(req: Request) {
     }
     
     if (isTempEmail(email)) {
-      return NextResponse.json({ error: 'Access Denied: Temporary / disposable email addresses are not allowed on this platform.' }, { status: 400 });
+      return NextResponse.json({ error: 'Access Denied: Please use a trusted email provider (like Gmail, Yahoo, Outlook, or official government/university domains).' }, { status: 400 });
     }
     
     const existing = await db.collection('users').findOne({ email: email.toLowerCase() });

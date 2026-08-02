@@ -36,9 +36,23 @@ export default function AuthPage() {
   const [registerOtp, setRegisterOtp] = useState('');
 
   const isTempEmail = (emailStr: string) => {
-    if (!emailStr || !emailStr.includes('@')) return false;
+    if (!emailStr || !emailStr.includes('@')) return true;
     const domain = emailStr.toLowerCase().split('@')[1];
-    return tempDomains.includes(domain);
+    
+    const ALLOWED_DOMAINS = [
+      'gmail.com', 'yahoo.com', 'yahoo.co.in', 'ymail.com', 
+      'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 
+      'icloud.com', 'me.com', 'mac.com', 'proton.me', 
+      'protonmail.com', 'zoho.com', 'zoho.in', 'mail.com', 
+      'yandex.com', 'gmx.com', 'aol.com', 'phone.civicfix.in',
+      'municipal.gov.in', 'municipal.co.in'
+    ];
+    
+    if (ALLOWED_DOMAINS.includes(domain)) return false; 
+    if (domain.endsWith('.gov') || domain.endsWith('.gov.in') || domain.endsWith('.nic.in')) return false; 
+    if (domain.endsWith('.edu') || domain.endsWith('.edu.in') || domain.endsWith('.ac.in')) return false; 
+    
+    return true;
   };
 
   // Initialize Google Sign-in dynamically
