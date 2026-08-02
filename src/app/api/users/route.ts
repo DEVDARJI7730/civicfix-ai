@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     const db = await getDatabase();
     const body = await req.json();
     
-    const { email, name, role, avatar, points, badges, password } = body;
+    const { email, name, role, avatar, points, badges, password, otp } = body;
     if (!email) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
     }
@@ -64,6 +64,25 @@ export async function POST(req: Request) {
     const existing = await db.collection('users').findOne({ email: email.toLowerCase() });
     if (existing) {
       return NextResponse.json({ error: 'User already exists with this email address' }, { status: 400 });
+    }
+
+    // Verify OTP code if a password is set (manual email registration)
+    if (password) {
+      if (!otp) {
+        return NextResponse.json({ error: 'Verification code (OTP) is required to register.' }, { status: 400 });
+      }
+      
+      const otpDoc = await db.collection('registration_otps').findOne({ email: email.toLowerCase() });
+      if (!otpDoc || otpDoc.otp !== otp) {
+        return NextResponse.json({ error: 'Invalid or incorrect verification code.' }, { status: 400 });
+      }
+      
+      if (otpDoc.expiry && new Date() > new Date(otpDoc.expiry)) {
+        return NextResponse.json({ error: 'Verification code has expired. Please request a new one.' }, { status: 400 });
+      }
+      
+      // Delete OTP document after success
+      await db.collection('registration_otps').deleteOne({ email: email.toLowerCase() });
     }
     
     const newUser = {

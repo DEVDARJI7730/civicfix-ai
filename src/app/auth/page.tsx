@@ -31,6 +31,10 @@ export default function AuthPage() {
   const [registerConfirmPassword, setRegisterConfirmPassword] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
+  // Register OTP flow states
+  const [isRegisteringOtpSent, setIsRegisteringOtpSent] = useState(false);
+  const [registerOtp, setRegisterOtp] = useState('');
+
   const isTempEmail = (emailStr: string) => {
     if (!emailStr || !emailStr.includes('@')) return false;
     const domain = emailStr.toLowerCase().split('@')[1];
@@ -149,58 +153,102 @@ export default function AuthPage() {
     router.push(activeRoleSelection === 'Citizen' ? '/dashboard' : activeRoleSelection === 'Municipal Officer' ? '/officer' : '/admin');
   };
 
-  // Handle Registration Form Submit
+  // Handle Registration Form Submit (Verify OTP flow)
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!registerName || !registerEmail) {
-      setError('Please provide both your name and email address.');
-      return;
-    }
-    if (!registerPassword || !registerConfirmPassword) {
-      setError('Please enter a password and confirm it.');
-      return;
-    }
-    if (registerPassword !== registerConfirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
-    if (isTempEmail(registerEmail)) {
-      setError('Access Denied: Temporary / disposable email addresses (like @bejum.com) are not allowed.');
-      return;
-    }
     setError('');
     setSuccessMessage('');
 
-    try {
-      const res = await fetch('/api/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: registerEmail,
-          name: registerName,
-          role: registerRole,
-          password: registerPassword,
-          avatar: `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(registerEmail)}`,
-          points: registerRole === 'Citizen' ? 100 : 0,
-          badges: registerRole === 'Citizen' ? ['Quick Joiner'] : []
-        })
-      });
-
-      if (res.ok) {
-        setSuccessMessage('Registration successful! You can now log in using your password.');
-        setMode('login');
-        setEmail(registerEmail);
-        setRole(registerRole);
-        setRegisterName('');
-        setRegisterEmail('');
-        setRegisterPassword('');
-        setRegisterConfirmPassword('');
-      } else {
-        const data = await res.json();
-        setError(data.error || 'Registration failed.');
+    if (!isRegisteringOtpSent) {
+      // Step 1: Submit details and send registration code
+      if (!registerName || !registerEmail) {
+        setError('Please provide both your name and email address.');
+        return;
       }
-    } catch (err) {
-      setError('Failed to connect to registration server. Please try again.');
+      if (!registerPassword || !registerConfirmPassword) {
+        setError('Please enter a password and confirm it.');
+        return;
+      }
+      if (registerPassword !== registerConfirmPassword) {
+        setError('Passwords do not match.');
+        return;
+      }
+      if (isTempEmail(registerEmail)) {
+        setError('Access Denied: Temporary / disposable email addresses (like @bejum.com) are not allowed.');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/auth/register-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: registerEmail })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data.emailSent) {
+            setSuccessMessage('A registration verification code has been sent to your Gmail account!');
+          } else {
+            setSuccessMessage(`[Demo Sandbox] Code generated! Enter the OTP below to complete registration.`);
+            if (data.simulatedOtp) {
+              setSimulatedOtp(data.simulatedOtp);
+            }
+          }
+          setIsRegisteringOtpSent(true);
+          setRegisterOtp('');
+        } else {
+          const data = await res.json();
+          setError(data.error || 'Registration request failed.');
+        }
+      } catch (err) {
+        setError('Failed to reach registration server. Please try again.');
+      }
+    } else {
+      // Step 2: Validate code and create account
+      if (!registerOtp) {
+        setError('Please enter the 4-digit code sent to your email.');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: registerEmail,
+            name: registerName,
+            role: registerRole,
+            password: registerPassword,
+            otp: registerOtp,
+            avatar: `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(registerEmail)}`,
+            points: registerRole === 'Citizen' ? 100 : 0,
+            badges: registerRole === 'Citizen' ? ['Quick Joiner'] : []
+          })
+        });
+
+        if (res.ok) {
+          setSuccessMessage('Registration successful! You can now log in using your password.');
+          setMode('login');
+          setEmail(registerEmail);
+          setRole(registerRole);
+          setLoginPassword('');
+          
+          // Clear states
+          setRegisterName('');
+          setRegisterEmail('');
+          setRegisterPassword('');
+          setRegisterConfirmPassword('');
+          setIsRegisteringOtpSent(false);
+          setRegisterOtp('');
+          setSimulatedOtp('');
+        } else {
+          const data = await res.json();
+          setError(data.error || 'Verification failed. Please try again.');
+        }
+      } catch (err) {
+        setError('Failed to complete verification. Please check connection.');
+      }
     }
   };
 
@@ -391,13 +439,13 @@ export default function AuthPage() {
           </div>
           <h2 className="text-xl font-bold text-foreground">
             {mode === 'login' && 'Welcome to CivicFix AI'}
-            {mode === 'register' && 'Create a New Account'}
+            {mode === 'register' && (isRegisteringOtpSent ? 'Verify Registration' : 'Create a New Account')}
             {mode === 'forgot' && 'Reset Password'}
             {mode === 'reset' && 'Set New Password'}
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
             {mode === 'login' && 'Access citizen reporting portals or municipal corporation consoles.'}
-            {mode === 'register' && 'Register your email in the municipal corporation directory.'}
+            {mode === 'register' && (isRegisteringOtpSent ? `Enter the 4-digit code sent to ${registerEmail}` : 'Register your email in the municipal corporation directory.')}
             {mode === 'forgot' && 'Verification OTP code will be sent to your Gmail.'}
             {mode === 'reset' && `Enter the verification code sent to ${registerEmail}`}
           </p>
@@ -415,8 +463,8 @@ export default function AuthPage() {
           </div>
         )}
 
-        {/* FORGOT PASSWORD SIMULATION OTP DISPLAY */}
-        {mode === 'reset' && simulatedOtp && (
+        {/* FORGOT/REGISTRATION PASSWORD SIMULATION OTP DISPLAY */}
+        {((mode === 'reset') || (mode === 'register' && isRegisteringOtpSent)) && simulatedOtp && (
           <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-left text-xs font-medium text-amber-500 flex items-center gap-2 animate-pulse">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>[Demo Sandbox] Email OTP code sent: <strong className="text-foreground underline">{simulatedOtp}</strong></span>
@@ -617,7 +665,7 @@ export default function AuthPage() {
             <div className="mt-5 text-center text-xs">
               <span className="text-muted-foreground">New to CivicFix? </span>
               <button 
-                onClick={() => { setMode('register'); setError(''); setSuccessMessage(''); }}
+                onClick={() => { setMode('register'); setError(''); setSuccessMessage(''); setIsRegisteringOtpSent(false); }}
                 className="text-primary font-bold hover:underline"
               >
                 Create a new account
@@ -634,101 +682,136 @@ export default function AuthPage() {
             onSubmit={handleRegisterSubmit}
             className="space-y-4 text-left"
           >
-            <div>
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                Full Name
-              </label>
-              <div className="relative">
-                <User className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
-                <input
-                  type="text"
-                  required
-                  placeholder="Enter your full name"
-                  value={registerName}
-                  onChange={e => setRegisterName(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                />
-              </div>
-            </div>
+            {!isRegisteringOtpSent ? (
+              <>
+                <div>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                    Full Name
+                  </label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Enter your full name"
+                      value={registerName}
+                      onChange={e => setRegisterName(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
-                <input
-                  type="email"
-                  required
-                  placeholder="personal or work email"
-                  value={registerEmail}
-                  onChange={e => setRegisterEmail(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                />
-              </div>
-            </div>
+                <div>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                    <input
+                      type="email"
+                      required
+                      placeholder="personal or work email"
+                      value={registerEmail}
+                      onChange={e => setRegisterEmail(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
-                <input
-                  type="password"
-                  required
-                  placeholder="Create a strong password"
-                  value={registerPassword}
-                  onChange={e => setRegisterPassword(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                />
-              </div>
-            </div>
+                <div>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Create a strong password"
+                      value={registerPassword}
+                      onChange={e => setRegisterPassword(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
-                Retype Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
-                <input
-                  type="password"
-                  required
-                  placeholder="Re-enter password to match"
-                  value={registerConfirmPassword}
-                  onChange={e => setRegisterConfirmPassword(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-                />
-              </div>
-            </div>
+                <div>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                    Retype Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4.5 w-4.5 text-muted-foreground" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Re-enter password to match"
+                      value={registerConfirmPassword}
+                      onChange={e => setRegisterConfirmPassword(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                    />
+                  </div>
+                </div>
 
-            <div className="mb-4">
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">
-                Choose Account Role
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {(['Citizen', 'Municipal Officer', 'Department Admin', 'Super Admin'] as UserRole[]).map(r => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setRegisterRole(r)}
-                    className={`py-2 px-1 text-center rounded-xl border text-[11px] font-bold transition-all ${
-                      registerRole === r
-                        ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/20'
-                        : 'border-border bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground'
-                    }`}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
+                <div className="mb-4">
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                    Choose Account Role
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['Citizen', 'Municipal Officer', 'Department Admin', 'Super Admin'] as UserRole[]).map(r => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setRegisterRole(r)}
+                        className={`py-2 px-1 text-center rounded-xl border text-[11px] font-bold transition-all ${
+                          registerRole === r
+                            ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/20'
+                            : 'border-border bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="bg-secondary/40 rounded-xl p-3 border border-border text-[11px] font-semibold space-y-1 block text-left">
+                  <div><span className="text-muted-foreground">Registering:</span> <strong className="text-foreground">{registerName}</strong></div>
+                  <div><span className="text-muted-foreground">Email:</span> <strong className="text-foreground">{registerEmail}</strong></div>
+                  <div><span className="text-muted-foreground">Role:</span> <strong className="text-foreground">{registerRole}</strong></div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                    Enter 4-Digit Code
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={4}
+                    placeholder="0000"
+                    value={registerOtp}
+                    onChange={e => setRegisterOtp(e.target.value)}
+                    className="w-full text-center tracking-widest text-lg font-bold rounded-xl border border-border bg-secondary/50 py-2 text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => { setIsRegisteringOtpSent(false); setError(''); setSuccessMessage(''); }}
+                  className="text-[10px] font-bold text-primary hover:underline block text-center w-full"
+                >
+                  ← Wrong details? Edit Name or Email
+                </button>
+              </>
+            )}
 
             <button
               type="submit"
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/95 transition-all shadow-md shadow-primary/10"
             >
-              Register & Sign Up <ArrowRight className="h-3.5 w-3.5" />
+              {isRegisteringOtpSent ? 'Confirm & Create Account' : 'Send Registration OTP Code'} <ArrowRight className="h-3.5 w-3.5" />
             </button>
 
             {/* Switch back to Login Mode */}
@@ -736,7 +819,7 @@ export default function AuthPage() {
               <span className="text-muted-foreground">Already registered? </span>
               <button 
                 type="button"
-                onClick={() => { setMode('login'); setError(''); setSuccessMessage(''); }}
+                onClick={() => { setMode('login'); setError(''); setSuccessMessage(''); setIsRegisteringOtpSent(false); }}
                 className="text-primary font-bold hover:underline"
               >
                 Sign In instead
@@ -866,7 +949,7 @@ export default function AuthPage() {
         )}
 
         {/* Global OAuth Dividers & Google (Active in both Login & Register modes) */}
-        {(mode === 'login' || mode === 'register') && (
+        {(mode === 'login' || (mode === 'register' && !isRegisteringOtpSent)) && (
           <>
             <div className="relative my-6 text-center">
               <div className="absolute inset-0 flex items-center">
