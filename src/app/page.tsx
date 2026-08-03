@@ -383,52 +383,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="bg-secondary/20 py-20 border-t border-border">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-2xl font-bold text-foreground mb-12">Trusted by citizens and municipal bodies alike</h2>
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 text-left">
-            <div className="rounded-2xl border border-border bg-card p-6 flex flex-col justify-between">
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                "The garbage dump in our street was active for weeks. Submitted a photo using CivicFix AI and sanitation crew cleared it within 24 hours. The SMS updates are incredibly reassuring."
-              </p>
-              <div className="flex items-center gap-3 mt-6">
-                <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">AR</div>
-                <div>
-                  <h4 className="text-xs font-bold text-foreground">Amit Rane</h4>
-                  <p className="text-[10px] text-muted-foreground">Resident, Khar West</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-border bg-card p-6 flex flex-col justify-between">
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                "Integrating CivicFix with our road maintenance department allowed us to automate pothole tracking and prioritize hotspots. The AI cost estimates help us verify contractor repair bills."
-              </p>
-              <div className="flex items-center gap-3 mt-6">
-                <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">PI</div>
-                <div>
-                  <h4 className="text-xs font-bold text-foreground">Priya Iyer</h4>
-                  <p className="text-[10px] text-muted-foreground">Director, Mumbai PWD</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-border bg-card p-6 flex flex-col justify-between">
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                "Upvoting local issues creates a transparent marketplace for civic complaints. As volunteers, we now know exactly which schools need pathway repairs and where to plant saplings."
-              </p>
-              <div className="flex items-center gap-3 mt-6">
-                <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">SD</div>
-                <div>
-                  <h4 className="text-xs font-bold text-foreground">Suresh Desai</h4>
-                  <p className="text-[10px] text-muted-foreground">NGO Coordinator, CleanGreen India</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* Footer */}
       <footer className="border-t border-border bg-card py-12 text-center text-muted-foreground text-xs font-medium">
