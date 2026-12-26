@@ -60,3 +60,7 @@ Open [localhost:3000](http://localhost:3000). Check [the issues endpoint](http:/
 - [Registration email](src/app/api/auth/register-otp/route.ts) and [phone verification](src/app/api/auth/phone-otp/route.ts) handle verification codes.
 
 When reporting a bug, include the page, steps, expected result and actual result. Remove credentials, codes and personal details from logs and screenshots.
+
+## License
+
+CivicFix AI is available under the [MIT License](LICENSE). Copyright © 2026 Dev Darji.
