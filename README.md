@@ -1,82 +1,62 @@
-# CivicFix AI - Smart Civic Infrastructure Portal
+# CivicFix AI
 
-[![Live Demo](https://img.shields.brand/badge/demo-live-blueviolet?style=for-the-badge)](https://civicfix-ai-six.vercel.app/)
+CivicFix AI is a prototype for reporting local infrastructure problems. Residents can submit a photo and location, track a report on a dashboard and view issues on a map. The officer view demonstrates how a municipal team could handle reports.
 
-> An AI-powered citizen reporting and automated municipal routing engine built for modern Indian cities. 
+[View the demo](https://civicfix-ai-six.vercel.app/) · [Report a bug](https://github.com/DEVDARJI7730/civicfix-ai/issues)
 
-### 🌐 Live Production Link
-**Test the live website here:** [https://civicfix-ai-six.vercel.app/](https://civicfix-ai-six.vercel.app/)
+> **Use test data only.** If email or SMS delivery fails, the registration or phone verification route can return a simulated code to the browser. Treat this as a demo until these fallbacks are disabled outside local development. Avoid real resident details, private photos and home addresses.
 
----
+## Run locally
 
-## 🚀 Key Features
+Use Node.js 22 LTS, npm, and a running MongoDB server or an isolated Atlas database. The project uses Next.js 16.2.12, React 19 and TypeScript.
 
-*   **Gemini AI Visual Verification & Auto-Approval**
-    *   Verifies uploaded citizen photos. Rejects arbitrary images (selfies, hands, rooms) with warnings.
-    *   Bypasses validation modal and auto-approves real municipal issues (Potholes, Garbage, Streetlights, Water logging, Sewage, Water leakage) instantly.
-*   **Anti-Spam Whitelist Protection**
-    *   Enforces a strict allowed email domain filter (Gmail, Yahoo, Outlook, Zoho, Protonmail, GMX, AOL, and official `.gov.in`/`.edu.in` suffixes) to block all temporary/disposable email address generators.
-*   **Registration Verification (OTP)**
-    *   Requires a 4-digit code dispatched to the citizen's Gmail inbox to complete account registration securely.
-*   **Automated Email Ticket Alerts**
-    *   Dispatches styled dark-themed HTML confirmations (Ticket ID, Category, Severity, Ward, and Department) directly to the reporter's email inbox immediately after registering a complaint.
-*   **Interactive Profile Details Modal**
-    *   Enables clicking on the navigation profile capsule to view active details (Avatar, Name, Email, points balance, and a list of earned achievement badges).
-*   **Performance & Accessibility Optimizations**
-    *   Largest Contentful Paint (LCP) preloaded for above-the-fold hero mockup images using Next.js `<Image priority>`.
-    *   Full screen-reader compatibility with active ARIA labels on all custom buttons.
-
----
-
-## 🛠️ Technology Stack
-
-*   **Frontend**: React (Next.js 15 App Router), Custom Glassmorphism UI tokens, Framer Motion
-*   **Backend**: Next.js Serverless API routes
-*   **Database**: MongoDB Atlas
-*   **Integrations**: Nodemailer (SSL/TLS SMTP Mail Transport) & Twilio SMS
-
----
-
-## ⚙️ Environment Configuration (`.env.local`)
-
-To run this project locally, create a `.env.local` file in the root directory and configure these variables:
-
-```bash
-# MongoDB Database URI
-MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/civicfix?authSource=admin
-
-# Google OAuth Client Credentials
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
-
-# SMTP Email Configuration (Nodemailer Gmail SMTP)
-SMTP_USER=darjidev2504@gmail.com
-SMTP_PASS=your-google-app-password
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-
-# Twilio SMS API Configuration (Optional: for real SMS gateways)
-TWILIO_ACCOUNT_SID=your_twilio_account_sid
-TWILIO_AUTH_TOKEN=your_twilio_auth_token
-TWILIO_PHONE_NUMBER=your_twilio_phone_number
+```sh
+git clone https://github.com/DEVDARJI7730/civicfix-ai.git
+cd civicfix-ai
+npm ci
 ```
 
----
+Copy [.env.example](.env.example) to `.env.local` in the project root. Skip the copy if you already have local settings.
 
-## 💻 Local Setup & Run
+**Windows PowerShell**
 
-1.  **Install dependencies**:
-    ```bash
-    npm install
-    ```
+```powershell
+Copy-Item .env.example .env.local
+```
 
-2.  **Run development server**:
-    ```bash
-    npm run dev
-    ```
+**macOS or Linux**
 
-3.  **Build production package**:
-    ```bash
-    npm run build
-    ```
+```sh
+cp .env.example .env.local
+```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The example uses a local MongoDB database named `civicfix_demo`. For Atlas, replace `MONGODB_URI` with a connection string that includes your test database name. Keep credentials in the ignored `.env.local` file. Restart the development server after changing settings.
+
+```sh
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Check [the issues endpoint](http://localhost:3000/api/issues) to verify database access. An empty array is expected for a new database. If it returns an error, check that MongoDB is running and the connection string points to a reachable database.
+
+## Choose which services to connect
+
+| Feature | Variables | Behavior |
+| --- | --- | --- |
+| Image analysis | `GEMINI_API_KEY` | With a key, the app can send uploaded images to Gemini. Without one, it uses filename keywords or an interactive simulation. A simulated approval does not verify image contents. |
+| Google sign-in | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Use a web client ID configured for your local origin. This value is public. |
+| Registration and ticket emails | `SMTP_USER`, `SMTP_PASS`, `SMTP_HOST`, `SMTP_PORT` | Configure a test mailbox to check delivery. The sample uses Gmail SMTP on port 465. |
+| Phone verification | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | Configure Twilio only when testing SMS delivery. |
+
+## Check a change
+
+1. Start with a fresh test database and blank optional credentials. Open the report page and try a sample image named `pothole.jpg` to exercise the filename fallback.
+2. Submit a test report with a fictional location. Check that the new entry appears in the issues endpoint and persists after a refresh.
+3. Run `npm run lint` and `npm run build` before proposing a change. Record any failures and the steps needed to reproduce them.
+
+## Where to look in the code
+
+- [Report page](src/app/report/page.tsx) and [image analysis](src/app/api/report/analyze-image/route.ts) handle the photo workflow.
+- [Issues API](src/app/api/issues/route.ts) reads and writes reports through the [MongoDB connection](src/lib/db.ts).
+- [Registration email](src/app/api/auth/register-otp/route.ts) and [phone verification](src/app/api/auth/phone-otp/route.ts) handle verification codes.
+
+When reporting a bug, include the page, steps, expected result and actual result. Remove credentials, codes and personal details from logs and screenshots.
